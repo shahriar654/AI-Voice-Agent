@@ -1,0 +1,8 @@
+.env
+restaurant.db
+reservations.json
+venv/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store

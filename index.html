@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blue Garden — AI Voice Receptionist</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --danger: #ef4444;
+      --user-bubble: #1d4ed8;
+      --agent-bubble: #334155;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 540px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    }
+
+    .header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: 1.35rem;
+      font-weight: 600;
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .reset-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .reset-btn:hover {
+      color: var(--text);
+      border-color: var(--muted);
+    }
+
+    .mic-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 0;
+    }
+
+    .mic-btn {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      border: none;
+      background: var(--accent);
+      color: white;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, box-shadow 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 24px rgba(59, 130, 246, 0.4);
+    }
+
+    .mic-btn:hover:not(:disabled) {
+      background: var(--accent-hover);
+      transform: scale(1.04);
+    }
+
+    .mic-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .mic-btn.recording {
+      background: var(--danger);
+      box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6);
+      animation: pulse 1.3s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6); }
+      70% { box-shadow: 0 0 0 18px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+
+    .status {
+      font-size: 0.9rem;
+      color: var(--muted);
+      min-height: 22px;
+      text-align: center;
+    }
+
+    .status.error { color: #f87171; }
+
+    audio {
+      width: 100%;
+      margin-top: 6px;
+      height: 40px;
+    }
+
+    .messages {
+      margin-top: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+
+    .bubble {
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 0.92rem;
+      line-height: 1.4;
+      max-width: 88%;
+      word-wrap: break-word;
+    }
+
+    .bubble.user {
+      align-self: flex-end;
+      background: var(--user-bubble);
+      border-bottom-right-radius: 4px;
+    }
+
+    .bubble.agent {
+      align-self: flex-start;
+      background: var(--agent-bubble);
+      border-bottom-left-radius: 4px;
+    }
+
+    .label {
+      display: block;
+      font-size: 0.72rem;
+      color: rgba(255, 255, 255, 0.7);
+      margin-bottom: 3px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .footer {
+      margin-top: 18px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .footer a {
+      color: #60a5fa;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="header">
+      <div>
+        <h1 id="restaurantName">Blue Garden</h1>
+        <p id="restaurantMeta" class="subtitle">Loading restaurant line...</p>
+      </div>
+      <button id="resetBtn" class="reset-btn" type="button">New Call</button>
+    </div>
+
+    <div class="mic-area">
+      <button id="micBtn" class="mic-btn" type="button">Talk</button>
+      <div id="status" class="status">Ready — ask about the menu, hours, policies, or book a table</div>
+      <audio id="player" controls hidden></audio>
+    </div>
+
+    <div id="messages" class="messages"></div>
+
+    <div class="footer">
+      <a href="/docs" target="_blank">/docs</a> · <a href="/menu" target="_blank">/menu</a> · <a href="/tables" target="_blank">/tables</a> · <a href="/reservations" target="_blank">/reservations</a>
+    </div>
+  </main>
+
+  <script>
+    const micBtn = document.getElementById("micBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const restaurantNameEl = document.getElementById("restaurantName");
+    const restaurantMetaEl = document.getElementById("restaurantMeta");
+    const statusEl = document.getElementById("status");
+    const player = document.getElementById("player");
+    const messagesEl = document.getElementById("messages");
+
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let activeStream = null;
+    let timerId = null;
+    let seconds = 0;
+    let currentAudioUrl = null;
+    let sessionId = null;
+
+    function setStatus(text, isError = false) {
+      statusEl.textContent = text;
+      statusEl.className = isError ? "status error" : "status";
+    }
+
+    function addBubble(role, text) {
+      const div = document.createElement("div");
+      div.className = `bubble ${role}`;
+      const label = document.createElement("span");
+      label.className = "label";
+      label.textContent = role === "user" ? "You" : "Blue Garden Staff";
+      div.appendChild(label);
+      div.appendChild(document.createTextNode(text));
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = String(sec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function stopStream() {
+      if (activeStream) {
+        activeStream.getTracks().forEach((t) => t.stop());
+        activeStream = null;
+      }
+      if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+    }
+
+    async function loadRestaurant() {
+      try {
+        const res = await fetch("/restaurant?section=overview");
+        const data = await res.json();
+        const info = data.overview || {};
+        if (info.restaurant_name) restaurantNameEl.textContent = info.restaurant_name;
+        const neighborhood = info.contact && info.contact.neighborhood ? info.contact.neighborhood : "";
+        restaurantMetaEl.textContent = [info.cuisine, neighborhood, `${info.rating} ★`].filter(Boolean).join(" · ");
+      } catch (_) {
+        restaurantMetaEl.textContent = "AI Voice Receptionist";
+      }
+    }
+
+    async function resetCall() {
+      if (sessionId) {
+        fetch(`/sessions/${sessionId}`, { method: "DELETE" }).catch(() => {});
+        sessionId = null;
+      }
+      messagesEl.innerHTML = "";
+      player.hidden = true;
+      setStatus("Ready for a new call");
+    }
+
+    async function sendAudio(blob, mimeType) {
+      micBtn.disabled = true;
+      micBtn.classList.remove("recording");
+      micBtn.textContent = "Talk";
+      setStatus("Transcribing, checking Blue Garden data & generating voice...");
+
+      const ext = mimeType.includes("ogg") ? "ogg" : mimeType.includes("mp4") ? "m4a" : "webm";
+      const formData = new FormData();
+      formData.append("file", blob, `recording.${ext}`);
+      if (sessionId) formData.append("session_id", sessionId);
+
+      try {
+        const res = await fetch("/voice", { method: "POST", body: formData });
+        if (!res.ok) {
+          let errText = `Server error (${res.status})`;
+          try {
+            const errJson = await res.json();
+            if (errJson.detail) errText = errJson.detail;
+          } catch (_) {}
+          throw new Error(errText);
+        }
+
+        const newSid = res.headers.get("X-Session-Id");
+        if (newSid) sessionId = newSid;
+
+        const transcript = res.headers.get("X-Transcript") || "(no transcript header)";
+        const reply = res.headers.get("X-Agent-Reply") || "(voice reply ready)";
+        addBubble("user", transcript);
+        addBubble("agent", reply);
+
+        const audioBlob = await res.blob();
+        if (currentAudioUrl) URL.revokeObjectURL(currentAudioUrl);
+        currentAudioUrl = URL.createObjectURL(audioBlob);
+        player.src = currentAudioUrl;
+        player.hidden = false;
+
+        try {
+          await player.play();
+          setStatus("Playing reply — press Talk to continue the call");
+        } catch (_) {
+          setStatus("Reply ready — click Play below to listen");
+        }
+      } catch (err) {
+        setStatus(err.message || "Request failed.", true);
+      } finally {
+        micBtn.disabled = false;
+      }
+    }
+
+    async function startRecording() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setStatus("Microphone access isn't supported in this browser.", true);
+        return;
+      }
+      try {
+        activeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        mediaRecorder = new MediaRecorder(activeStream);
+
+        mediaRecorder.ondataavailable = (event) => {
+          if (event.data && event.data.size > 0) {
+            audioChunks.push(event.data);
+          }
+        };
+
+        mediaRecorder.onstop = () => {
+          const mimeType = mediaRecorder.mimeType || "audio/webm";
+          const blob = new Blob(audioChunks, { type: mimeType });
+          stopStream();
+          if (blob.size === 0) {
+            setStatus("Empty recording. Try speaking again.", true);
+            micBtn.classList.remove("recording");
+            micBtn.textContent = "Talk";
+            return;
+          }
+          sendAudio(blob, mimeType);
+        };
+
+        mediaRecorder.start();
+        seconds = 0;
+        micBtn.classList.add("recording");
+        micBtn.textContent = "Stop";
+        setStatus("Listening... 0:00");
+        timerId = setInterval(() => {
+          seconds += 1;
+          setStatus(`Listening... ${formatTime(seconds)}`);
+        }, 1000);
+      } catch (err) {
+        stopStream();
+        setStatus("Microphone permission denied or unavailable.", true);
+      }
+    }
+
+    micBtn.addEventListener("click", () => {
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+      } else {
+        startRecording();
+      }
+    });
+
+    resetBtn.addEventListener("click", resetCall);
+    loadRestaurant();
+  </script>
+</body>
+</html>
